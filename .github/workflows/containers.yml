@@ -4,6 +4,10 @@ name: Tests and container images
 # only on main and version tags, which also publish the images, so a branch
 # with an open pull request is not tested twice. Run the workflow by hand to
 # test a branch without one.
+#
+# A version tag on a commit that main already published is not tested or built
+# again: its images get the version tags. Any other tagged commit takes the
+# whole path.
 on:
   pull_request:
   push:
@@ -19,8 +23,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  published:
+    name: Look for this commit's images
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      # "true" when both images exist as sha-<commit>. They are only pushed
+      # after the tests passed for that commit.
+      found: ${{ steps.look.outputs.found }}
+    steps:
+      - name: Look for both images
+        id: look
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # A registry error counts as not found: the tag is then tested and built.
+        run: |
+          found=true
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin || found=false
+          for image in backend frontend; do
+            docker buildx imagetools inspect "ghcr.io/${GITHUB_REPOSITORY,,}-$image:sha-$GITHUB_SHA" > /dev/null || found=false
+          done
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+
   tests:
     name: Tests
+    needs: published
+    # `published` is skipped outside version tags; a status function keeps
+    # this job, and those after it, from being skipped with it.
+    if: ${{ !cancelled() && needs.published.outputs.found != 'true' }}
     uses: ./.github/workflows/tests.yml
     permissions:
       contents: read
@@ -40,13 +74,26 @@ jobs:
     needs: tests
     # Resolve the default branch from repository metadata, including on forks.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' &&
-        (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
-          startsWith(github.ref, 'refs/tags/v')))
+      !cancelled() && needs.tests.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' &&
+          (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+            startsWith(github.ref, 'refs/tags/v'))))
     uses: ./.github/workflows/container-build.yml
     with:
       publish: true
+    permissions:
+      contents: read
+      packages: write
+
+  release:
+    name: Tag published images
+    needs: published
+    if: needs.published.outputs.found == 'true'
+    uses: ./.github/workflows/container-build.yml
+    with:
+      publish: true
+      retag: true
     permissions:
       contents: read
       packages: write

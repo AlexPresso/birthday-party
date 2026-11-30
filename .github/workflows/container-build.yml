@@ -7,6 +7,12 @@ on:
         description: Publish both images to the repository owner's GHCR namespace.
         required: true
         type: boolean
+      retag:
+        description: >-
+          Instead of building, give this ref's tags to the images already
+          published as sha-<commit>.
+        default: false
+        type: boolean
 
 jobs:
   image:
@@ -19,12 +25,13 @@ jobs:
         image: [backend, frontend]
     steps:
       - name: Check out source
+        if: ${{ !inputs.retag }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up ARM emulation
-        if: inputs.publish
+        if: ${{ inputs.publish && !inputs.retag }}
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
@@ -57,6 +64,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build image
+        if: ${{ !inputs.retag }}
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -67,3 +75,18 @@ jobs:
           labels: ${{ steps.metadata.outputs.labels }}
           cache-from: type=gha,version=2,scope=${{ matrix.image }}
           cache-to: ${{ inputs.publish && format('type=gha,version=2,mode=max,scope={0}', matrix.image) || '' }}
+
+      # Only manifests are written: the layers stay where main pushed them. The
+      # image keeps the labels of that build, so its version label says "main".
+      - name: Tag the images published for this commit
+        if: inputs.retag
+        env:
+          TAGS: ${{ steps.metadata.outputs.tags }}
+        run: |
+          tags=()
+          while IFS= read -r tag; do
+            if [ -n "$tag" ]; then tags+=(--tag "$tag"); fi
+          done <<< "$TAGS"
+          # Every tag carries the same lowercased image name.
+          image="${tags[1]%:*}"
+          docker buildx imagetools create "${tags[@]}" "$image:sha-$GITHUB_SHA"
