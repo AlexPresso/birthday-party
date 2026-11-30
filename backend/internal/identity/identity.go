@@ -38,6 +38,9 @@ type Guest struct {
 	// Joined, also only in that list, says whether the guest ever opened one
 	// of their invitations.
 	Joined *bool `json:"joined,omitempty"`
+	// Connected, also only in that list, says whether the guest is signed in
+	// on at least one device: a session of theirs has not expired.
+	Connected *bool `json:"connected,omitempty"`
 }
 
 // IsAdmin reports whether the guest is a host.

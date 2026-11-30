@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGuestPhonesStayWithTheHost(t *testing.T) {
@@ -83,6 +84,54 @@ func TestGuestListTellsWhoJoined(t *testing.T) {
 	session := request(t, a, "GET", "/api/session", nil, host)
 	if strings.Contains(session.Body.String(), "joined") {
 		t.Fatalf("the session exposed the joined state: %s", session.Body.String())
+	}
+}
+
+func TestGuestListTellsWhoIsConnected(t *testing.T) {
+	t.Parallel()
+	a := testApp(t)
+	host, _ := admin(t, a)
+	_, _, _ = guest(t, a, host, "Signed in")
+	left, _, _ := guest(t, a, host, "Signed out")
+	_, removed, _ := guest(t, a, host, "Removed")
+	status(t, request(t, a, "POST", "/api/admin/guests", map[string]string{"name": "Not yet"}, host), 201)
+	status(t, request(t, a, "POST", "/api/logout", nil, left), 204)
+	status(t, request(t, a, "DELETE", fmt.Sprintf("/api/admin/guests/%d", removed.ID), nil, host), 204)
+	connected := func() map[string]bool {
+		t.Helper()
+		listed := request(t, a, "GET", "/api/admin/guests", nil, host)
+		status(t, listed, 200)
+		var result struct {
+			Items []struct {
+				Name      string `json:"name"`
+				Connected *bool  `json:"connected"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(listed.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		states := map[string]bool{}
+		for _, item := range result.Items {
+			if item.Connected == nil {
+				t.Fatalf("%s has no connected state", item.Name)
+			}
+			states[item.Name] = *item.Connected
+		}
+		return states
+	}
+	if got := connected(); !got["Camille"] || !got["Signed in"] || got["Signed out"] || got["Removed"] || got["Not yet"] {
+		t.Fatalf("connected = %v", got)
+	}
+	session := request(t, a, "GET", "/api/session", nil, host)
+	if strings.Contains(session.Body.String(), "connected") {
+		t.Fatalf("the session exposed the connected state: %s", session.Body.String())
+	}
+	// A session that expired no longer counts. The host signs in again to ask.
+	now := a.now()
+	a.now = func() time.Time { return now.Add(400 * 24 * time.Hour) }
+	host, _ = admin(t, a)
+	if got := connected(); !got["Camille"] || got["Signed in"] {
+		t.Fatalf("connected after every session expired = %v", got)
 	}
 }
 

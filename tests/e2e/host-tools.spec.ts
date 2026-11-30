@@ -7,6 +7,7 @@ import {
   newClient,
   shareSession,
 } from "./support/party";
+import { acceptConfirmation } from "./support/confirm";
 import { openSettingsSection } from "./support/settings";
 import { welcomeControls, type WelcomeStep } from "./support/welcome";
 
@@ -287,5 +288,47 @@ test("an invitation signs the guest in at once and counts down until the party s
   } finally {
     await host.put("/api/admin/config", { data: configuration });
     await host.patch("/api/admin/party", { data: party });
+  }
+});
+
+test("the guest list marks who is signed in with a dot on their photo", async ({
+  page,
+  context,
+}) => {
+  await createGuest("Dot Waiting");
+  const entered = await createGuest("Dot Entered");
+  const visitor = await newClient();
+  await activate(visitor, entered.invitationUrl);
+  try {
+    await shareSession(context, host);
+    await openSettingsSection(page, "guests");
+    const dot = (name: string) =>
+      page
+        .locator(".guest-list > li", { hasText: name })
+        .locator(".guest-presence-dot");
+    await expect(dot("Dot Entered")).toHaveClass(/connected/);
+    await expect(dot("Dot Entered")).toHaveText("Connecté");
+    await expect(dot("Dot Entered")).toHaveAttribute("title", "Connecté");
+    await expect(dot("Dot Waiting")).not.toHaveClass(/connected/);
+    await expect(dot("Dot Waiting")).toHaveText("Pas connecté");
+    // The host reading the list is signed in too.
+    await expect(dot("Host Tools Test Host")).toHaveClass(/connected/);
+    // Colour is not the only difference: the two dots do not glow alike.
+    const glow = (name: string) =>
+      dot(name).evaluate((element) => getComputedStyle(element).boxShadow);
+    expect(await glow("Dot Entered")).not.toBe(await glow("Dot Waiting"));
+    await page
+      .locator(".guest-list")
+      .screenshot({ path: test.info().outputPath("guest-dots.png") });
+
+    // Removing access signs the guest out: the dot turns grey at once.
+    const row = page.locator(".guest-list > li", { hasText: "Dot Entered" });
+    await row
+      .getByRole("button", { name: "Retirer l’accès de Dot Entered" })
+      .click();
+    await acceptConfirmation(page);
+    await expect(dot("Dot Entered")).not.toHaveClass(/connected/);
+  } finally {
+    await visitor.dispose();
   }
 });

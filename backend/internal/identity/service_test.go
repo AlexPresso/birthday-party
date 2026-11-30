@@ -22,7 +22,7 @@ type memoryIdentities struct {
 	beforeWrite func()
 }
 
-func (repository *memoryIdentities) List(context.Context, int) ([]Guest, error) {
+func (repository *memoryIdentities) List(context.Context, int, time.Time) ([]Guest, error) {
 	return []Guest{repository.pending.Guest}, nil
 }
 
