@@ -1068,9 +1068,12 @@ the private identity.
   for uploads still in preparation (`guest_uploads_pending`) and refuses while
   they play or lead a running werewolf game (`guest_in_game`).
 
-Only these administrator responses carry `Guest.phone` and `Guest.joined`:
-`joined` is true once the guest opened one of their invitations, even if they
-have since signed out. It decides who the bulk WhatsApp sending skips.
+Only these administrator responses carry `Guest.phone`; the list alone also
+carries `Guest.joined` and `Guest.connected`. `joined` is true once the guest
+opened one of their invitations, even if they have since signed out. It decides
+who the bulk WhatsApp sending skips. `connected` is true while the guest has
+access and a session that has not expired, on any device; it says nothing about
+the app being open.
 
 Host access is created locally with a CLI command or at server startup when
 `PRINT_ADMIN_INVITATION` is enabled (the Compose default). Startup reuses the oldest

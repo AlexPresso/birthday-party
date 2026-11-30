@@ -114,8 +114,8 @@ export function GuestManager({
     setError(null);
     try {
       await remove(`/admin/guests/${guest.id}`);
-      onGuestChange({ ...guest, active: false });
-      // Revocation removed the link.
+      // Revocation removed the link and signed the guest out everywhere.
+      onGuestChange({ ...guest, active: false, connected: false });
       if (open?.guestId === guest.id) setOpen({ ...open, invitation: null });
     } catch (err) {
       setError(errorMessage(err, t));
@@ -208,14 +208,28 @@ export function GuestManager({
       <ul className="guest-list">
         {guests.map((guest) => (
           <li key={guest.id}>
-            <Avatar
-              name={guest.name}
-              avatarUrl={
-                guest.id === currentGuest.id
-                  ? currentGuest.avatarUrl
-                  : guest.avatarUrl
-              }
-            />
+            <span className="guest-presence">
+              <Avatar
+                name={guest.name}
+                avatarUrl={
+                  guest.id === currentGuest.id
+                    ? currentGuest.avatarUrl
+                    : guest.avatarUrl
+                }
+              />
+              <span
+                className={`guest-presence-dot${guest.connected ? " connected" : ""}`}
+                title={t(
+                  guest.connected ? "admin.connected" : "admin.notConnected",
+                )}
+              >
+                <span className="visually-hidden">
+                  {t(
+                    guest.connected ? "admin.connected" : "admin.notConnected",
+                  )}
+                </span>
+              </span>
+            </span>
             <button
               type="button"
               className="guest-list-name"

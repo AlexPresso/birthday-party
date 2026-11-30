@@ -7,7 +7,7 @@ import (
 )
 
 func (a *App) listGuests(w http.ResponseWriter, r *http.Request, _ access.Viewer) {
-	items, err := a.identity.List(r.Context())
+	items, err := a.identity.List(r.Context(), a.now())
 	if err != nil {
 		failError(w, err)
 		return

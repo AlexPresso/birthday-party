@@ -137,6 +137,12 @@ databases and upgrades. The images are
 chart's default; `main` publishes `sha-<full commit SHA>` and `latest`. Deploy
 both with the same tag.
 
+A version tag on a commit that `main` already published is neither tested nor
+built again: the workflow gives the `sha-` images the version tags, which takes
+seconds. Those images keep the labels of the `main` build. Tag `main` once its
+run has finished; a tag pushed earlier, or on any other commit, runs the tests
+and builds the images as before.
+
 Whatever sits in front of the app has a few things to get right:
 
 - `PUBLIC_URL` must be the exact origin guests use. Invitation links are built

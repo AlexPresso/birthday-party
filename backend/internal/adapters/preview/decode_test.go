@@ -65,7 +65,7 @@ func TestDecodedPhoneJPEGReportsDisplayedSize(t *testing.T) {
 	if width, height := decoded.Orientation.Size(40, 20); width != 20 || height != 40 {
 		t.Fatalf("displayed size %dx%d", width, height)
 	}
-	if bounds := decoded.Orientation.Apply(image.NewNRGBA(image.Rect(0, 0, 40, 20))).Bounds(); bounds.Dx() != 20 || bounds.Dy() != 40 {
+	if bounds := decoded.Orientation.Apply(image.NewRGBA(image.Rect(0, 0, 40, 20))).Bounds(); bounds.Dx() != 20 || bounds.Dy() != 40 {
 		t.Fatalf("oriented preview %v", bounds)
 	}
 }

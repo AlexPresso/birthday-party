@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"birthday-party/backend/internal/identity"
 )
@@ -17,9 +18,10 @@ var _ identity.Repository = (*Store)(nil)
 // New uses an initialized database without starting background work.
 func New(db *sql.DB) *Store { return &Store{db: db} }
 
-// List returns the bounded list of guest identities.
-func (s *Store) List(ctx context.Context, limit int) ([]identity.Guest, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,name,role,active,CASE WHEN avatar_jpeg IS NOT NULL THEN avatar_version ELSE 0 END,phone,joined_at IS NOT NULL FROM guests ORDER BY active DESC,name,id LIMIT $1", limit)
+// List returns the bounded list of guest identities, each with whether a
+// session of theirs is still valid at now.
+func (s *Store) List(ctx context.Context, limit int, now time.Time) ([]identity.Guest, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id,name,role,active,CASE WHEN avatar_jpeg IS NOT NULL THEN avatar_version ELSE 0 END,phone,joined_at IS NOT NULL,active AND EXISTS(SELECT 1 FROM sessions WHERE guest_id=guests.id AND expires_at>$2) FROM guests ORDER BY active DESC,name,id LIMIT $1", limit, now)
 	if err != nil {
 		return nil, err
 	}
@@ -28,12 +30,13 @@ func (s *Store) List(ctx context.Context, limit int) ([]identity.Guest, error) {
 	for rows.Next() {
 		var guest identity.Guest
 		var version int64
-		var joined bool
-		if err := rows.Scan(&guest.ID, &guest.Name, &guest.Role, &guest.Active, &version, &guest.Phone, &joined); err != nil {
+		var joined, connected bool
+		if err := rows.Scan(&guest.ID, &guest.Name, &guest.Role, &guest.Active, &version, &guest.Phone, &joined, &connected); err != nil {
 			return nil, err
 		}
 		guest.AvatarURL = identity.AvatarURL(guest.ID, version)
 		guest.Joined = &joined
+		guest.Connected = &connected
 		items = append(items, guest)
 	}
 	return items, rows.Err()

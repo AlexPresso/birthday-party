@@ -18,6 +18,8 @@ export const guestSchema = z.object({
   phone: phoneSchema.optional(),
   // Also only in that list: whether the guest ever opened an invitation.
   joined: z.boolean().optional(),
+  // And whether they are signed in on a device now.
+  connected: z.boolean().optional(),
 });
 
 export const sessionSchema = z.object({ guest: guestSchema });

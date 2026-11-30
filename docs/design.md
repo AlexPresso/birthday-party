@@ -194,7 +194,10 @@ Do not invent party details, guest contributions, dates, or activity counts.
   menu, without Save buttons. A successful action shows no confirmation,
   anywhere in the app: the page shows the result and screen readers hear it.
   Keep visible messages for errors. A copy button turns into a check for two
-  seconds. The theme has no success colour. Keep pending edits and errors
+  seconds. The theme has no success colour. Its one green, `--connected`, is a
+  state: in the host's guest list a small dot on each photo's edge is green and
+  glows while the guest is signed in on a device, and grey otherwise, with the
+  same words as tooltip and for screen readers. Keep pending edits and errors
   visible, and remain on the editor if validation or saving fails. Changes made during a request
   must remain intact and be saved by the next queued request. Each configuration
   page saves its own fields while preserving the other saved configuration

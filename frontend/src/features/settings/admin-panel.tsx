@@ -208,11 +208,15 @@ export function AdminPanel({
     }
   }
 
+  // Only the list says who came in and who is signed in: an edited guest
+  // keeps what it said, and a new one has done neither.
   function updateGuest(guest: Guest) {
     setGuests((current) =>
       current.some((item) => item.id === guest.id)
-        ? current.map((item) => (item.id === guest.id ? guest : item))
-        : [...current, guest],
+        ? current.map((item) =>
+            item.id === guest.id ? { ...item, ...guest } : item,
+          )
+        : [...current, { joined: false, connected: false, ...guest }],
     );
   }
   function removeGuest(id: number) {

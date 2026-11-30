@@ -142,3 +142,25 @@ func TestProfilePhotosWaitForDecodeMemory(t *testing.T) {
 		t.Fatalf("long wait error=%v", err)
 	}
 }
+
+// Only JPEG, PNG and WebP are decoded: no dependency may bring another format
+// in through image.RegisterFormat.
+func TestOtherImageFormatsAreRefusedBeforeDecoding(t *testing.T) {
+	for name, data := range map[string][]byte{
+		"little-endian TIFF": append([]byte("II*\x00\x08\x00\x00\x00"), make([]byte, 64)...),
+		"big-endian TIFF":    append([]byte("MM\x00*\x00\x00\x00\x08"), make([]byte, 64)...),
+		"BMP":                append([]byte("BM"), make([]byte, 64)...),
+		"GIF":                append([]byte("GIF89a\x01\x00\x01\x00\x00\x00\x00"), make([]byte, 64)...),
+	} {
+		_, err := processor().Prepare(t.Context(), bytes.NewReader(data))
+		if err != profile.Error("unsupported_profile_photo_type") {
+			t.Errorf("%s: error = %v", name, err)
+		}
+	}
+	for _, format := range []string{"tiff", "bmp", "gif"} {
+		probe := map[string][]byte{"tiff": []byte("II*\x00\x08\x00\x00\x00\x00\x00"), "bmp": []byte("BM\x00\x00\x00\x00\x00\x00\x00\x00"), "gif": []byte("GIF89a\x01\x00\x01\x00")}[format]
+		if _, got, _ := image.DecodeConfig(bytes.NewReader(probe)); got != "" {
+			t.Errorf("a %s decoder is registered", got)
+		}
+	}
+}

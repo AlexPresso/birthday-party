@@ -29,7 +29,7 @@ const guestLimit = 500
 
 // Repository provides atomic identity workflows without exposing transaction handles.
 type Repository interface {
-	List(context.Context, int) ([]Guest, error)
+	List(ctx context.Context, limit int, now time.Time) ([]Guest, error)
 	// Invitation issuance callbacks run after acquiring the relevant guest locks.
 	CreateGuest(context.Context, string, *string, func() (Credential, error), int) (Guest, error)
 	// UpdateGuest renames a guest and sets their number. When an active
@@ -93,9 +93,10 @@ func normalizeName(name string) (string, error) {
 	return name, nil
 }
 
-// List returns the bounded guest list for an administrator.
-func (s *Service) List(ctx context.Context) ([]Guest, error) {
-	return s.repository.List(ctx, guestLimit)
+// List returns the bounded guest list for an administrator, with who is
+// signed in at now.
+func (s *Service) List(ctx context.Context, now time.Time) ([]Guest, error) {
+	return s.repository.List(ctx, guestLimit, now)
 }
 
 // Create adds a guest and their invitation in one atomic operation.

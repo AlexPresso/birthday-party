@@ -5,8 +5,6 @@ import (
 	"encoding/binary"
 	"image"
 	"io"
-
-	"github.com/disintegration/imaging"
 )
 
 // Orientation is a JPEG's EXIF orientation, 1 to 8; 1 shows pixels as stored.
@@ -21,24 +19,39 @@ func (o Orientation) Size(width, height int) (int, int) {
 }
 
 // Apply turns img, usually an already reduced copy, the way it is displayed.
-func (o Orientation) Apply(img *image.NRGBA) *image.NRGBA {
-	switch o {
-	case 2:
-		return imaging.FlipH(img)
-	case 3:
-		return imaging.Rotate180(img)
-	case 4:
-		return imaging.FlipV(img)
-	case 5:
-		return imaging.Transpose(img)
-	case 6:
-		return imaging.Rotate270(img)
-	case 7:
-		return imaging.Transverse(img)
-	case 8:
-		return imaging.Rotate90(img)
+func (o Orientation) Apply(img *image.RGBA) *image.RGBA {
+	if o < 2 || o > 8 {
+		return img
 	}
-	return img
+	bounds := img.Bounds()
+	width, height := bounds.Dx(), bounds.Dy()
+	shownWidth, shownHeight := o.Size(width, height)
+	shown := image.NewRGBA(image.Rect(0, 0, shownWidth, shownHeight))
+	for y := range shownHeight {
+		for x := range shownWidth {
+			// (fromX, fromY) is the stored pixel displayed at (x, y).
+			fromX, fromY := x, y
+			switch o {
+			case 2: // Mirrored.
+				fromX = width - 1 - x
+			case 3: // Upside down.
+				fromX, fromY = width-1-x, height-1-y
+			case 4: // Mirrored top to bottom.
+				fromY = height - 1 - y
+			case 5: // Mirrored along the diagonal from the top left.
+				fromX, fromY = y, x
+			case 6: // Stored a quarter turn to the left.
+				fromX, fromY = y, height-1-x
+			case 7: // Mirrored along the other diagonal.
+				fromX, fromY = width-1-y, height-1-x
+			case 8: // Stored a quarter turn to the right.
+				fromX, fromY = width-1-y, x
+			}
+			from := img.PixOffset(bounds.Min.X+fromX, bounds.Min.Y+fromY)
+			copy(shown.Pix[shown.PixOffset(x, y):], img.Pix[from:from+4])
+		}
+	}
+	return shown
 }
 
 // jpegHeader is what the segments before a JPEG's first scan say about it.
