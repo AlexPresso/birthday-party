@@ -14,7 +14,6 @@ import (
 	"birthday-party/backend/internal/adapters/preview"
 	"birthday-party/backend/internal/profile"
 
-	"github.com/disintegration/imaging"
 	_ "golang.org/x/image/webp"
 )
 
@@ -58,12 +57,12 @@ func (p *Processor) Prepare(ctx context.Context, input io.ReadSeeker) ([]byte, e
 		return nil, err
 	}
 	defer release()
-	// Crop the stored pixels without copying them, then shrink and orient only
-	// the small result: a centered square stays centered whatever the rotation.
+	// Shrink the centered square of the stored pixels and orient only the small
+	// result: a centered square stays centered whatever the rotation.
 	bounds := decoded.Bounds()
 	side := min(bounds.Dx(), bounds.Dy())
-	square := imaging.Resize(centerSquare(decoded.Image, side), 256, 256, imaging.Linear)
-	thumbnail := decoded.Orientation.Apply(square)
+	center := image.Rect(0, 0, side, side).Add(bounds.Min).Add(image.Pt((bounds.Dx()-side)/2, (bounds.Dy()-side)/2))
+	thumbnail := decoded.Orientation.Apply(preview.Resize(decoded.Image, center, 256, 256))
 	var encoded bytes.Buffer
 	// Re-encoding only pixels strips EXIF and other original metadata.
 	if err = preview.EncodeJPEG(&encoded, thumbnail); err != nil {
@@ -73,17 +72,4 @@ func (p *Processor) Prepare(ctx context.Context, input io.ReadSeeker) ([]byte, e
 		return nil, errors.New("normalized avatar exceeded its storage limit")
 	}
 	return encoded.Bytes(), ctx.Err()
-}
-
-// centerSquare returns the centered side × side area of img, sharing its
-// pixels when the decoder's image type allows it.
-func centerSquare(img image.Image, side int) image.Image {
-	bounds := img.Bounds()
-	area := image.Rect(0, 0, side, side).Add(bounds.Min).Add(image.Pt((bounds.Dx()-side)/2, (bounds.Dy()-side)/2))
-	if shared, ok := img.(interface {
-		SubImage(image.Rectangle) image.Image
-	}); ok {
-		return shared.SubImage(area)
-	}
-	return imaging.Crop(img, area)
 }

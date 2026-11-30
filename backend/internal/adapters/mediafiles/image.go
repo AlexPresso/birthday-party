@@ -12,7 +12,6 @@ import (
 	"birthday-party/backend/internal/adapters/preview"
 	"birthday-party/backend/internal/media"
 
-	"github.com/disintegration/imaging"
 	_ "golang.org/x/image/webp"
 )
 
@@ -48,7 +47,7 @@ func prepareImage(ctx context.Context, budget *preview.DecodeBudget, input *os.F
 	}
 	// Shrink first and apply the phone's EXIF orientation to the thumbnail only,
 	// so a rotated photo never needs a second full-size copy.
-	small := imaging.Fit(decoded.Image, thumbnailSide, thumbnailSide, imaging.Linear)
+	small := preview.Fit(decoded.Image, thumbnailSide)
 	encodeErr := preview.EncodeJPEG(thumb, decoded.Orientation.Apply(small))
 	closeErr := thumb.Close()
 	if encodeErr != nil {
