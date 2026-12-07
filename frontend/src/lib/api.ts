@@ -24,18 +24,24 @@ export function returnToWelcome() {
   window.location.replace("/attente");
 }
 
-function responseCode(body: unknown): string {
+/** The stable error code of a failed response, or null without a valid one. */
+export function responseCode(body: unknown): string | null {
   return body &&
     typeof body === "object" &&
     "code" in body &&
     typeof body.code === "string" &&
     /^[a-z_]+$/.test(body.code)
-    ? `errors.${body.code}`
-    : "common.actionFailed";
+    ? body.code
+    : null;
+}
+
+function responseMessage(body: unknown): string {
+  const code = responseCode(body);
+  return code ? `errors.${code}` : "common.actionFailed";
 }
 
 export function responseError(body: unknown, t: Translator) {
-  return t(responseCode(body) as MessageKey);
+  return t(responseMessage(body) as MessageKey);
 }
 
 function parseResponse<T>(
@@ -43,7 +49,7 @@ function parseResponse<T>(
   body: unknown,
   schema: z.ZodType<T>,
 ): T {
-  if (!response.ok) throw new ApiError(responseCode(body), response.status);
+  if (!response.ok) throw new ApiError(responseMessage(body), response.status);
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new ApiError("common.invalidResponse");
   return parsed.data;
@@ -152,7 +158,8 @@ export async function remove(
   options?: Omit<RequestOptions, "method">,
 ) {
   const { response, payload } = await send(path, { ...options, method });
-  if (!response.ok) throw new ApiError(responseCode(payload), response.status);
+  if (!response.ok)
+    throw new ApiError(responseMessage(payload), response.status);
 }
 
 export function errorMessage(error: unknown, t: Translator) {

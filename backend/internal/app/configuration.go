@@ -60,7 +60,7 @@ func completeConfiguration(body json.RawMessage) bool {
 		}
 		return fields
 	}
-	root := object(body, "age", "invitation", "imageSizeMB", "videoSizeMB", "appearance", "whatsappMessage", "waitingMessage")
+	root := object(body, "age", "invitation", "imageSizeMB", "videoSizeMB", "chunkSizeMB", "appearance", "whatsappMessage", "waitingMessage")
 	if root == nil || object(root["appearance"], "theme", "accent") == nil {
 		return false
 	}
@@ -83,6 +83,8 @@ func completeConfiguration(body json.RawMessage) bool {
 type uploadLimits struct {
 	ImageBytes int64 `json:"imageBytes"`
 	VideoBytes int64 `json:"videoBytes"`
+	// ChunkBytes is advice to browsers: the server accepts any split.
+	ChunkBytes int64 `json:"chunkBytes"`
 }
 
 func (a *App) currentUploadLimits(w http.ResponseWriter, r *http.Request) (uploadLimits, bool) {
@@ -91,5 +93,9 @@ func (a *App) currentUploadLimits(w http.ResponseWriter, r *http.Request) (uploa
 		failError(w, err)
 		return uploadLimits{}, false
 	}
-	return uploadLimits{ImageBytes: int64(configuration.ImageSizeMB) << 20, VideoBytes: int64(configuration.VideoSizeMB) << 20}, true
+	return uploadLimits{
+		ImageBytes: int64(configuration.ImageSizeMB) << 20,
+		VideoBytes: int64(configuration.VideoSizeMB) << 20,
+		ChunkBytes: int64(configuration.ChunkSizeMB) << 20,
+	}, true
 }

@@ -283,6 +283,7 @@ test("the programme notification setting is one explicit boolean", () => {
 });
 
 const defaultLimits = {
+  chunkBytes: 50 * 1024 * 1024,
   imageBytes: 15 * 1024 * 1024,
   videoBytes: 100 * 1024 * 1024,
 };
@@ -639,22 +640,30 @@ test("media pages require bounded upload limits supplied by the server", () => {
     photosSchema.safeParse({ items: [], nextCursor: null }).success,
     false,
   );
-  for (const limits of [
-    { imageBytes: 0, videoBytes: defaultLimits.videoBytes },
-    { imageBytes: -1, videoBytes: defaultLimits.videoBytes },
-    { imageBytes: 1.5, videoBytes: defaultLimits.videoBytes },
-    { imageBytes: defaultLimits.imageBytes, videoBytes: 0 },
-    { imageBytes: defaultLimits.imageBytes, videoBytes: 1024 ** 3 + 1 },
-    { imageBytes: 1024 ** 3 + 1, videoBytes: defaultLimits.videoBytes },
-    { imageBytes: defaultLimits.imageBytes, videoBytes: "100" },
-    { imageBytes: defaultLimits.imageBytes },
+  for (const changed of [
+    { imageBytes: 0 },
+    { imageBytes: -1 },
+    { imageBytes: 1.5 },
+    { videoBytes: 0 },
+    { videoBytes: 1024 ** 3 + 1 },
+    { imageBytes: 1024 ** 3 + 1 },
+    { videoBytes: "100" },
+    { videoBytes: undefined },
+    { chunkBytes: 0 },
+    { chunkBytes: 1024 ** 3 + 1 },
+    { chunkBytes: undefined },
   ]) {
+    const limits = { ...defaultLimits, ...changed };
     assert.equal(photosSchema.safeParse({ ...page, limits }).success, false);
   }
   assert.equal(
     photosSchema.safeParse({
       ...page,
-      limits: { imageBytes: 1024 ** 3, videoBytes: 1024 ** 3 },
+      limits: {
+        chunkBytes: 1024 ** 3,
+        imageBytes: 1024 ** 3,
+        videoBytes: 1024 ** 3,
+      },
     }).success,
     true,
   );
@@ -664,7 +673,11 @@ test("selection checks use custom limits even when images can exceed videos", ()
   const limits = photosSchema.parse({
     items: [],
     nextCursor: null,
-    limits: { imageBytes: 32 * 1024 * 1024, videoBytes: 2 * 1024 * 1024 },
+    limits: {
+      ...defaultLimits,
+      imageBytes: 32 * 1024 * 1024,
+      videoBytes: 2 * 1024 * 1024,
+    },
   }).limits;
   for (const type of ["image/jpeg", "image/png", "image/webp"]) {
     assert.equal(

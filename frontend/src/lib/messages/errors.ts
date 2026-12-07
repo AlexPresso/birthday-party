@@ -93,6 +93,8 @@ const en = {
   upload_queue_full:
     "The upload queue is full. Wait for a few files to finish, then try again.",
   upload_not_found: "This upload could not be found.",
+  upload_offset_mismatch: "The upload resumes from another point.",
+  upload_in_progress: "This file is already being sent. Try again in a moment.",
   invalid_upload_id: "The upload could not be started. Choose the file again.",
   photo_required: "Choose a photo or video to upload.",
   profile_photo_required: "Choose a profile photo.",
@@ -234,6 +236,9 @@ export const errorMessages = {
     upload_queue_full:
       "La file d’envoi est pleine. Attends que quelques fichiers soient prêts, puis réessaie.",
     upload_not_found: "Cet envoi est introuvable.",
+    upload_offset_mismatch: "L’envoi reprend à un autre endroit.",
+    upload_in_progress:
+      "Ce fichier est déjà en cours d’envoi. Réessaie dans un instant.",
     invalid_upload_id:
       "L’envoi n’a pas pu démarrer. Choisis à nouveau le fichier.",
     photo_required: "Choisis une photo ou une vidéo à envoyer.",
@@ -386,6 +391,10 @@ export const errorMessages = {
     upload_queue_full:
       "Die Warteschlange ist voll. Warte, bis einige Dateien fertig sind, und versuche es erneut.",
     upload_not_found: "Dieser Upload wurde nicht gefunden.",
+    upload_offset_mismatch:
+      "Der Upload wird an einer anderen Stelle fortgesetzt.",
+    upload_in_progress:
+      "Diese Datei wird bereits gesendet. Versuch es gleich noch einmal.",
     invalid_upload_id:
       "Der Upload konnte nicht starten. Wähle die Datei erneut aus.",
     photo_required: "Wähle ein Foto oder Video zum Hochladen.",
@@ -533,6 +542,9 @@ export const errorMessages = {
     upload_queue_full:
       "La coda è piena. Aspetta che alcuni file siano pronti, poi riprova.",
     upload_not_found: "Questo caricamento non è stato trovato.",
+    upload_offset_mismatch: "Il caricamento riprende da un altro punto.",
+    upload_in_progress:
+      "Questo file è già in fase di invio. Riprova tra un attimo.",
     invalid_upload_id:
       "Il caricamento non è partito. Seleziona di nuovo il file.",
     photo_required: "Scegli una foto o un video da caricare.",
@@ -674,6 +686,9 @@ export const errorMessages = {
     upload_queue_full:
       "La cola está llena. Espera a que algunos archivos estén listos y vuelve a intentarlo.",
     upload_not_found: "No se ha encontrado esta subida.",
+    upload_offset_mismatch: "La subida continúa desde otro punto.",
+    upload_in_progress:
+      "Este archivo ya se está enviando. Vuelve a intentarlo en un momento.",
     invalid_upload_id:
       "No se ha podido iniciar la subida. Elige el archivo de nuevo.",
     photo_required: "Elige una foto o un vídeo para subir.",

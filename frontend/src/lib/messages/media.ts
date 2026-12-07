@@ -36,7 +36,7 @@ const en = {
     "Your files have arrived. You can close the app while they're prepared.",
   "photos.reselect": "Choose this file again to resend it.",
   "photos.selectionLimit":
-    "Choose up to 20 files at a time. Wait for uploads to finish or remove failed files before adding more.",
+    "Choose up to 500 files at a time. Wait for uploads to finish or remove failed files before adding more.",
   "photos.interrupted":
     "The upload stopped. Check your connection and try again.",
   "photos.deleteConfirm": "Delete this file for all guests?",
@@ -131,7 +131,7 @@ const fr: MediaMessages = {
     "Tes fichiers sont reçus. Tu peux fermer l’application pendant leur préparation.",
   "photos.reselect": "Choisis à nouveau ce fichier pour le renvoyer.",
   "photos.selectionLimit":
-    "Choisis jusqu’à 20 fichiers à la fois. Attends la fin des envois ou retire les fichiers en échec avant d’en ajouter.",
+    "Choisis jusqu’à 500 fichiers à la fois. Attends la fin des envois ou retire les fichiers en échec avant d’en ajouter.",
   "photos.interrupted":
     "L'envoi s'est interrompu. Vérifie ta connexion et réessaie.",
   "photos.deleteConfirm": "Supprimer ce fichier pour tous les invités ?",
@@ -225,7 +225,7 @@ const de: MediaMessages = {
   "photos.reselect":
     "Wähle diese Datei erneut aus, um sie noch einmal zu senden.",
   "photos.selectionLimit":
-    "Wähle höchstens 20 Dateien auf einmal. Warte, bis die Uploads fertig sind, oder entferne fehlgeschlagene Uploads, bevor du weitere Dateien hinzufügst.",
+    "Wähle höchstens 500 Dateien auf einmal. Warte, bis die Uploads fertig sind, oder entferne fehlgeschlagene Uploads, bevor du weitere Dateien hinzufügst.",
   "photos.interrupted":
     "Der Upload wurde unterbrochen. Prüfe deine Verbindung und versuche es erneut.",
   "photos.deleteConfirm": "Diese Datei für alle Gäste löschen?",
@@ -317,7 +317,7 @@ const it: MediaMessages = {
     "I tuoi file sono arrivati. Puoi chiudere l’app durante l’elaborazione.",
   "photos.reselect": "Seleziona di nuovo questo file per inviarlo.",
   "photos.selectionLimit":
-    "Scegli al massimo 20 file alla volta. Aspetta che i caricamenti finiscano o rimuovi i file con errori prima di aggiungerne altri.",
+    "Scegli al massimo 500 file alla volta. Aspetta che i caricamenti finiscano o rimuovi i file con errori prima di aggiungerne altri.",
   "photos.interrupted":
     "Il caricamento si è interrotto. Controlla la connessione e riprova.",
   "photos.deleteConfirm": "Eliminare questo file per tutti gli invitati?",
@@ -410,7 +410,7 @@ const es: MediaMessages = {
     "Tus archivos han llegado. Puedes cerrar la aplicación mientras se preparan.",
   "photos.reselect": "Elige este archivo de nuevo para volver a enviarlo.",
   "photos.selectionLimit":
-    "Selecciona un máximo de 20 archivos a la vez. Espera a que terminen las subidas o quita los archivos que han fallado antes de añadir más.",
+    "Selecciona un máximo de 500 archivos a la vez. Espera a que terminen las subidas o quita los archivos que han fallado antes de añadir más.",
   "photos.interrupted":
     "Se ha interrumpido la subida. Comprueba tu conexión y vuelve a intentarlo.",
   "photos.deleteConfirm": "¿Eliminar este archivo para todos los invitados?",

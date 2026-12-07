@@ -9,6 +9,7 @@ const configuration = {
   age: 30,
   imageSizeMB: 15,
   videoSizeMB: 100,
+  chunkSizeMB: 50,
   invitation: {
     title: null,
     description: "",
@@ -53,7 +54,7 @@ test("configuration responses reject unsupported ages and upload limits", () => 
       false,
     );
   }
-  for (const field of ["imageSizeMB", "videoSizeMB"]) {
+  for (const field of ["imageSizeMB", "videoSizeMB", "chunkSizeMB"]) {
     for (const value of [0, 1025, 1.5, "15", null]) {
       assert.equal(
         configurationSchema.safeParse({ ...configuration, [field]: value })

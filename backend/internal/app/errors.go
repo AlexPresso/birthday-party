@@ -127,6 +127,8 @@ var apiErrors = map[string]apiError{
 	"photo_required":             {http.StatusBadRequest, "Choose a photo or video to upload."},
 	"single_photo_required":      {http.StatusBadRequest, "Upload one file at a time."},
 	"photo_upload_failed":        {http.StatusBadRequest, "The file didn’t upload. Try again."},
+	"upload_offset_mismatch":     {http.StatusConflict, "The upload resumes from another point."},
+	"upload_in_progress":         {http.StatusConflict, "This file is already being sent. Try again in a moment."},
 	"photo_too_large":            {http.StatusRequestEntityTooLarge, "This photo is too large. Choose a smaller file."},
 	"photo_dimensions_too_large": {http.StatusRequestEntityTooLarge, "This photo exceeds 40 megapixels. Choose a smaller image."},
 	"unsupported_photo_type":     {http.StatusUnsupportedMediaType, "Choose a JPEG, PNG or WebP photo, or an MP4, MOV or WebM video."},

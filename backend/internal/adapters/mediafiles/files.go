@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"birthday-party/backend/internal/adapters/preview"
 	"birthday-party/backend/internal/media"
@@ -14,6 +15,10 @@ import (
 type Files struct {
 	root   string
 	budget *preview.DecodeBudget
+
+	// The partial files a request is writing to, protected by partialsMu.
+	partialsMu sync.Mutex
+	partials   map[string]bool
 }
 
 func New(root string, budget *preview.DecodeBudget) *Files {

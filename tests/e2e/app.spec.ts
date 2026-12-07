@@ -231,6 +231,7 @@ test("configured media limits appear in the gallery and block oversized files be
   expect((await response.json()).limits).toEqual({
     imageBytes: 3 * 1024 * 1024,
     videoBytes: 5 * 1024 * 1024,
+    chunkBytes: 50 * 1024 * 1024,
   });
   const privacy = page.locator(".photo-privacy");
   await expect(privacy).toContainText("Photos : JPEG, PNG, WebP, 3 Mo max.");

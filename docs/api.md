@@ -81,7 +81,7 @@ single Go process; durable upload and push-notification workers remain server-si
 
 `PublicConfiguration = { age: number, invitation: InvitationCopy & { locales: { en: InvitationCopy, fr: InvitationCopy, de: InvitationCopy, it: InvitationCopy, es: InvitationCopy } }, appearance: Appearance }`
 
-`Configuration = PublicConfiguration & { imageSizeMB: number, videoSizeMB: number, whatsappMessage: string | null, waitingMessage: string | null }`
+`Configuration = PublicConfiguration & { imageSizeMB: number, videoSizeMB: number, chunkSizeMB: number, whatsappMessage: string | null, waitingMessage: string | null }`
 
 `whatsappMessage` is the text the host sends with each invitation on WhatsApp, up
 to 1,000 characters, where the interface replaces `{name}` and `{link}`. Null,
@@ -118,6 +118,9 @@ Changes apply on subsequent reads without restart. An incoming upload uses a
 single limits snapshot; lowering a limit does not cancel previously accepted jobs.
 Configuration responses use `no-store`. The frontend proxy permits 1024 MiB plus
 64 KiB for multipart overhead; Go enforces the current saved file limits.
+`chunkSizeMB` (1 to 1024, default 50) is the largest media request a browser
+sends, for hosts behind a proxy that caps request bodies; it reaches browsers as
+`limits.chunkBytes` and Go enforces nothing about it.
 
 ## Profile photos
 
@@ -286,7 +289,7 @@ The `media_upload` widget reuses the upload queue and image/video limits. It doe
 not require participation or advance the welcome. While this widget is current:
 
 - `GET /api/welcome/upload-context?widgetIndex=N` returns
-  `{ revision, widgetIndex, category: MediaCategory | null, limits: { imageBytes, videoBytes } }`.
+  `{ revision, widgetIndex, category: MediaCategory | null, limits: { imageBytes, videoBytes, chunkBytes } }`.
   `revision` is the guest's stable `progressRevision`. The index is zero-based
   within their selected step's ordered widgets. A missing,
   repeated, malformed or out-of-bounds index (outside 0–11) returns 400 `invalid_body`.
@@ -484,7 +487,7 @@ support is preserved, while the picker offers MP4, MOV and WebM.
   enforce this bound. Invalid fields return 400 `invalid_media_category`, unknown
   IDs return 404 `media_category_not_found`, and capacity returns 409
   `media_category_limit`. Categories have no deletion endpoint.
-- `GET /api/photos?before=<id>&limit=24&categoryId=<id>` -> `{ items: Photo[], nextCursor: string | null, limits: { imageBytes, videoBytes } }`.
+- `GET /api/photos?before=<id>&limit=24&categoryId=<id>` -> `{ items: Photo[], nextCursor: string | null, limits: { imageBytes, videoBytes, chunkBytes } }`.
   Omit `categoryId` for the main gallery (only uncategorized media). A positive
   category ID filters before pagination. Unknown or inaccessible categories return
   404 `media_category_not_found`; malformed IDs return 400 `invalid_media_category`.
@@ -493,6 +496,19 @@ support is preserved, while the picker offers MP4, MOV and WebM.
   Optional `?categoryId=<id>` selects an accessible category; omitted means the
   main gallery. Ordinary guests cannot upload to private categories. During a
   welcome media action, the revision and destination rules above apply instead.
+- The same request sends a file in several chunks, each in the `file` field,
+  with `X-Upload-ID` (then required), `X-Upload-Offset: <first byte of this
+  chunk>` and `X-Upload-Size: <bytes of the whole file>`, both headers together.
+  Chunks arrive in order, one request at a time per file, in any sizes. Every
+  chunk but the last answers 200 `{ offset }`, the bytes held so far; the last
+  answers the `UploadJob` (202) and only then is the file checked and queued. A
+  chunk that does not start where the server stands answers 409
+  `upload_offset_mismatch` with that `offset` beside `code` and `error`: the
+  browser resumes there, 0 meaning from the start. A total above the kind's
+  limit is refused at the first chunk. A guest holds at most 6 unfinished
+  files (409 `upload_queue_full`), two requests for one file at once answer 409
+  `upload_in_progress`, and unfinished files are discarded by a restart or
+  after 24 hours without a chunk.
 - `GET /api/uploads` -> `{ items: UploadJob[] }`: the owner's active jobs plus
   their 50 most recent terminal jobs. Other guests and administrators cannot read them.
 - `GET /api/uploads/{id}` -> `UploadJob`, only for its owner; otherwise 404.
