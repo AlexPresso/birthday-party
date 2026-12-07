@@ -47,6 +47,7 @@ export const publicConfigurationSchema = z.object({
 export const configurationSchema = publicConfigurationSchema.extend({
   imageSizeMB: z.number().int().min(1).max(1024),
   videoSizeMB: z.number().int().min(1).max(1024),
+  chunkSizeMB: z.number().int().min(1).max(1024),
   // The host's WhatsApp invitation text; null uses the interface's message.
   whatsappMessage: z.string().nullable(),
   // Greets guests waiting for the welcome; null keeps the interface's line.

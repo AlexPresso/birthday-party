@@ -15,6 +15,7 @@ function transfer(
     status,
     progress,
     retryable: true,
+    chunkBytes: 50 * 1024 * 1024,
     categoryId: null,
     welcomeRevision: null,
     welcomeWidgetIndex: null,

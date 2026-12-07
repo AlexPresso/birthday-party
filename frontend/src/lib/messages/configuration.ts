@@ -17,6 +17,9 @@ const en = {
   "configuration.images": "Photos (MiB)",
   "configuration.videos": "Videos (MiB)",
   "configuration.uploadHint": "Choose a limit from 1 to 1024 MiB per file.",
+  "configuration.chunks": "Chunks (MiB)",
+  "configuration.chunkHint":
+    "A larger file is sent in several chunks. Set it under your proxy’s limit: Cloudflare allows 100 MB.",
   "configuration.invitation": "Invitation",
   "configuration.publicHint":
     "These texts appear on the invitation page, which is visible without signing in.",
@@ -72,6 +75,9 @@ const fr: ConfigurationMessages = {
   "configuration.images": "Photos (Mio)",
   "configuration.videos": "Vidéos (Mio)",
   "configuration.uploadHint": "Choisis une limite de 1 à 1024 Mio par fichier.",
+  "configuration.chunks": "Morceaux (Mio)",
+  "configuration.chunkHint":
+    "Un fichier plus gros part en plusieurs morceaux. À régler sous la limite de ton proxy : 100 Mo chez Cloudflare.",
   "configuration.invitation": "Invitation",
   "configuration.publicHint":
     "Ces textes apparaissent sur la page d’invitation, visible sans connexion.",
@@ -125,6 +131,9 @@ const de: ConfigurationMessages = {
   "configuration.images": "Fotos (MiB)",
   "configuration.videos": "Videos (MiB)",
   "configuration.uploadHint": "Wähle ein Limit von 1 bis 1024 MiB pro Datei.",
+  "configuration.chunks": "Teile (MiB)",
+  "configuration.chunkHint":
+    "Eine größere Datei wird in mehreren Teilen gesendet. Stell den Wert unter das Limit deines Proxys: Cloudflare erlaubt 100 MB.",
   "configuration.invitation": "Einladung",
   "configuration.publicHint":
     "Diese Texte erscheinen auf der Einladungsseite, die ohne Anmeldung sichtbar ist.",
@@ -178,6 +187,9 @@ const it: ConfigurationMessages = {
   "configuration.images": "Foto (MiB)",
   "configuration.videos": "Video (MiB)",
   "configuration.uploadHint": "Scegli un limite da 1 a 1024 MiB per file.",
+  "configuration.chunks": "Parti (MiB)",
+  "configuration.chunkHint":
+    "Un file più grande viene inviato in più parti. Impostalo sotto il limite del tuo proxy: Cloudflare accetta 100 MB.",
   "configuration.invitation": "Invito",
   "configuration.publicHint":
     "Questi testi appaiono sulla pagina d’invito, visibile senza accedere.",
@@ -231,6 +243,9 @@ const es: ConfigurationMessages = {
   "configuration.images": "Fotos (MiB)",
   "configuration.videos": "Vídeos (MiB)",
   "configuration.uploadHint": "Elige un límite de 1 a 1024 MiB por archivo.",
+  "configuration.chunks": "Partes (MiB)",
+  "configuration.chunkHint":
+    "Un archivo más grande se envía en varias partes. Ajústalo por debajo del límite de tu proxy: Cloudflare admite 100 MB.",
   "configuration.invitation": "Invitación",
   "configuration.publicHint":
     "Estos textos aparecen en la página de invitación, visible sin iniciar sesión.",

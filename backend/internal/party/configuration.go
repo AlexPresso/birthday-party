@@ -48,6 +48,9 @@ type Configuration struct {
 	PublicConfiguration
 	ImageSizeMB int `json:"imageSizeMB"`
 	VideoSizeMB int `json:"videoSizeMB"`
+	// ChunkSizeMB is the largest media request a browser sends: a bigger file
+	// arrives in several. Hosts set it under what their proxy lets through.
+	ChunkSizeMB int `json:"chunkSizeMB"`
 	// WhatsAppMessage is the host's text sent with each invitation link, where
 	// {name} and {link} are replaced. Null uses the interface's own message.
 	WhatsAppMessage *string `json:"whatsappMessage"`
@@ -57,6 +60,9 @@ type Configuration struct {
 }
 
 const (
+	// DefaultChunkSizeMB stays under the 100 MB that common proxies accept in
+	// one request.
+	DefaultChunkSizeMB = 50
 	// MaxWhatsAppMessage bounds the host's invitation message, in characters.
 	MaxWhatsAppMessage = 1000
 	// MaxWaitingMessage bounds the waiting message, in characters.
@@ -103,6 +109,7 @@ func DefaultConfiguration() Configuration {
 		},
 		ImageSizeMB: 15,
 		VideoSizeMB: 100,
+		ChunkSizeMB: DefaultChunkSizeMB,
 	}
 }
 
@@ -116,7 +123,7 @@ func NormalizeInitialConfiguration(input Configuration) (Configuration, error) {
 }
 
 func normalizeConfiguration(input Configuration, restrictText bool) (Configuration, error) {
-	if input.Age < 1 || input.Age > 150 || input.ImageSizeMB < 1 || input.ImageSizeMB > 1024 || input.VideoSizeMB < 1 || input.VideoSizeMB > 1024 {
+	if input.Age < 1 || input.Age > 150 || input.ImageSizeMB < 1 || input.ImageSizeMB > 1024 || input.VideoSizeMB < 1 || input.VideoSizeMB > 1024 || input.ChunkSizeMB < 1 || input.ChunkSizeMB > 1024 {
 		return input, ErrInvalidConfiguration
 	}
 	appearance, ok := normalizeAppearance(input.Appearance)

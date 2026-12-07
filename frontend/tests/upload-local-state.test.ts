@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createUploadPreviews } from "../src/features/media/upload-previews.ts";
 import {
+  dismissalLimit,
   restoreUploadDismissals,
   storeUploadDismissals,
 } from "../src/features/media/upload-dismissals.ts";
@@ -57,11 +58,13 @@ function uploadId(index: number) {
   return `00000000-0000-4000-8000-${index.toString(16).padStart(12, "0")}`;
 }
 
-test("dismissals survive restoration with only the latest 200 unique upload IDs", () => {
+test("dismissals survive restoration with only the latest unique upload IDs", () => {
   let stored = "";
-  const ids = Array.from({ length: 205 }, (_, index) => uploadId(index));
+  const ids = Array.from({ length: dismissalLimit + 5 }, (_, index) =>
+    uploadId(index),
+  );
   storeUploadDismissals(
-    [...ids, ids[204], "private-photo.jpg", "not-an-upload-id"],
+    [...ids, ids[ids.length - 1], "private-photo.jpg", "not-an-upload-id"],
     {
       setItem(_key, value) {
         stored = value;
@@ -70,14 +73,20 @@ test("dismissals survive restoration with only the latest 200 unique upload IDs"
   );
   assert.deepEqual(
     restoreUploadDismissals({ getItem: () => stored }),
-    ids.slice(-200),
+    ids.slice(-dismissalLimit),
   );
-  assert.ok(stored.length <= 8192);
+  assert.ok(stored.length <= dismissalLimit * 39 + 2);
   assert.equal(stored.includes("private-photo"), false);
 });
 
 test("unavailable storage and malformed or oversized dismissal data leave uploads usable", () => {
-  for (const raw of [null, "broken", "{}", '"string"', " ".repeat(8193)]) {
+  for (const raw of [
+    null,
+    "broken",
+    "{}",
+    '"string"',
+    " ".repeat(dismissalLimit * 39 + 3),
+  ]) {
     assert.deepEqual(restoreUploadDismissals({ getItem: () => raw }), []);
   }
   assert.deepEqual(

@@ -13,6 +13,7 @@ import {
 import {
   api,
   errorMessage,
+  responseCode,
   responseError,
   returnToInvitation,
   returnToWelcome,
@@ -20,8 +21,10 @@ import {
 import { useI18n } from "@/lib/i18n-context";
 import { useRealtimeResource } from "@/lib/use-realtime-resource";
 import { uploadProblem } from "./upload-validation";
+import { sendUpload, UploadInterrupted } from "./upload-send";
 import { createUploadPreviews } from "./upload-previews";
 import {
+  dismissalLimit,
   restoreUploadDismissals,
   storeUploadDismissals,
 } from "./upload-dismissals";
@@ -39,9 +42,20 @@ export type UploadDestination = {
   welcomeWidgetIndex: number | null;
 };
 
+/**
+ * The files one browser tab keeps waiting, being sent or being prepared. It
+ * sends two at a time, so a large selection simply waits its turn.
+ */
+const queueCapacity = 500;
+
+/** How long a file waits for room in the server's queue before asking again. */
+const fullQueueDelay = 15000;
+
 export type Transfer = UploadDestination & {
   clientUploadId: string;
   file: File;
+  /** The largest request for this file; a bigger file goes in several. */
+  chunkBytes: number;
   status: "queued" | "uploading" | "error";
   progress: number;
   error?: string;
@@ -100,7 +114,19 @@ export function UploadProvider({
   const [completed, setCompleted] = useState<Photo[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const requests = useRef(new Map<string, XMLHttpRequest>());
+  const requests = useRef(new Map<string, { abort: () => void }>());
+  // Where the server stands for files sent in chunks, to resume after a failure.
+  const offsets = useRef(new Map<string, number>());
+  // The chunk size of the last selection, for a file sent again after a
+  // failed preparation.
+  const chunkBytes = useRef(Number.MAX_SAFE_INTEGER);
+  // The server's queue had no room: nothing more is sent until one of this
+  // guest's uploads changes state, or the timer asks again.
+  const queueFull = useRef(false);
+  const queueFullTimer = useRef<number | undefined>(undefined);
+  // The uploads this tab queued. The server lists only a guest's latest
+  // finished files, so those of a large batch are kept as last seen.
+  const own = useRef(new Set<string>());
   const files = useRef(new Map<string, File>());
   const [previews] = useState(createUploadPreviews);
   const dismissed = useRef<string[]>([]);
@@ -125,7 +151,23 @@ export function UploadProvider({
       setTransfers((previous) =>
         previous.filter((item) => !accepted.has(item.clientUploadId)),
       );
-      setJobs(items);
+      const listed = new Set(items.map((job) => job.clientUploadId));
+      const newest = items.reduce((id, job) => Math.max(id, job.id), 0);
+      // Of this tab's files the answer does not list, keep the finished ones,
+      // which the server stops listing, and those accepted after it was read.
+      setJobs((previous) => [
+        ...items,
+        ...previous.filter(
+          (job) =>
+            !listed.has(job.clientUploadId) &&
+            own.current.has(job.clientUploadId) &&
+            (job.status === "ready" ||
+              job.status === "failed" ||
+              job.id > newest),
+        ),
+      ]);
+      // A finished file may have made room in the server's queue.
+      queueFull.current = false;
       setHidden(dismissed.current);
       rememberCompleted(items, true);
       setError(null);
@@ -163,6 +205,7 @@ export function UploadProvider({
     const retryFiles = files.current;
     return () => {
       mounted.current = false;
+      window.clearTimeout(queueFullTimer.current);
       active.forEach((request) => request.abort());
       retryFiles.clear();
       previews.clear();
@@ -182,100 +225,113 @@ export function UploadProvider({
 
   // Layout ownership keeps file transfers alive when the guest changes tabs.
   useEffect(() => {
-    const pending = transfers
-      .filter(
-        (item) =>
-          item.status === "queued" &&
-          !requests.current.has(item.clientUploadId),
-      )
-      .slice(0, Math.max(0, 2 - requests.current.size));
+    const pending = queueFull.current
+      ? []
+      : transfers
+          .filter(
+            (item) =>
+              item.status === "queued" &&
+              !requests.current.has(item.clientUploadId),
+          )
+          .slice(0, Math.max(0, 2 - requests.current.size));
     for (const item of pending) {
-      const request = new XMLHttpRequest();
-      requests.current.set(item.clientUploadId, request);
+      const id = item.clientUploadId;
       const update = (changes: Partial<Transfer>) => {
         if (mounted.current)
           setTransfers((items) =>
             items.map((entry) =>
-              entry.clientUploadId === item.clientUploadId
-                ? { ...entry, ...changes }
-                : entry,
+              entry.clientUploadId === id ? { ...entry, ...changes } : entry,
             ),
           );
       };
       update({ status: "uploading" });
-      request.open(
-        "POST",
-        item.welcomeRevision === null && item.categoryId !== null
-          ? `/api/photos?categoryId=${item.categoryId}`
-          : "/api/photos",
-      );
-      request.setRequestHeader("X-Requested-With", "birthday-party");
-      // The same key recovers an accepted upload if its response was lost.
-      request.setRequestHeader("X-Upload-ID", item.clientUploadId);
+      const headers: Record<string, string> = {
+        "X-Requested-With": "birthday-party",
+        // The same key names a file across its chunks, and recovers an
+        // accepted upload if its response was lost.
+        "X-Upload-ID": id,
+      };
       if (item.welcomeRevision !== null)
-        request.setRequestHeader(
-          "X-Welcome-Revision",
-          String(item.welcomeRevision),
-        );
+        headers["X-Welcome-Revision"] = String(item.welcomeRevision);
       if (item.welcomeWidgetIndex !== null)
-        request.setRequestHeader(
-          "X-Welcome-Widget-Index",
-          String(item.welcomeWidgetIndex),
-        );
-      request.timeout = 600000;
+        headers["X-Welcome-Widget-Index"] = String(item.welcomeWidgetIndex);
       let reported = 0;
-      request.upload.onprogress = (event) => {
-        if (!event.lengthComputable) return;
-        const progress = Math.round((event.loaded / event.total) * 100);
-        // Browsers report progress far more often than the percentage changes.
-        if (progress === reported) return;
-        reported = progress;
-        update({ progress });
-      };
-      request.onload = () => {
-        requests.current.delete(item.clientUploadId);
-        if (!mounted.current) return;
-        try {
-          const body: unknown = JSON.parse(request.responseText);
-          if (request.status === 401) {
-            returnToInvitation();
-            return;
+      const sending = sendUpload({
+        file: item.file,
+        url:
+          item.welcomeRevision === null && item.categoryId !== null
+            ? `/api/photos?categoryId=${item.categoryId}`
+            : "/api/photos",
+        headers,
+        chunkBytes: item.chunkBytes,
+        startAt: offsets.current.get(id),
+        onOffset: (offset) => offsets.current.set(id, offset),
+        onProgress(fraction) {
+          const progress = Math.round(fraction * 100);
+          // Browsers report progress far more often than the percentage changes.
+          if (progress === reported) return;
+          reported = progress;
+          update({ progress });
+        },
+      });
+      requests.current.set(id, sending);
+      sending.response.then(
+        ({ status, body }) => {
+          requests.current.delete(id);
+          if (!mounted.current) return;
+          try {
+            if (status === 401) {
+              returnToInvitation();
+              return;
+            }
+            if (status === 423) {
+              returnToWelcome();
+              return;
+            }
+            if (status === 409 && responseCode(body) === "upload_queue_full") {
+              // The server prepares files slower than they arrive: sending
+              // pauses until one is ready, or asks again after a while.
+              queueFull.current = true;
+              window.clearTimeout(queueFullTimer.current);
+              queueFullTimer.current = window.setTimeout(() => {
+                queueFull.current = false;
+                if (mounted.current) setTransfers((items) => [...items]);
+              }, fullQueueDelay);
+              update({ status: "queued", progress: 0 });
+              return;
+            }
+            if (status < 200 || status >= 300) {
+              update({ status: "error", error: responseError(body, t) });
+              return;
+            }
+            const job = uploadSchema.parse(body);
+            offsets.current.delete(id);
+            rememberCompleted([job]);
+            setTransfers((items) =>
+              items.filter((entry) => entry.clientUploadId !== id),
+            );
+            setJobs((items) => [
+              job,
+              ...items.filter((entry) => entry.id !== job.id),
+            ]);
+            if (job.status === "ready")
+              files.current.delete(job.clientUploadId);
+            void refreshQueue();
+          } catch (err) {
+            update({ status: "error", error: errorMessage(err, t) });
           }
-          if (request.status === 423) {
-            returnToWelcome();
-            return;
-          }
-          if (request.status < 200 || request.status >= 300) {
-            update({ status: "error", error: responseError(body, t) });
-            return;
-          }
-          const job = uploadSchema.parse(body);
-          rememberCompleted([job]);
-          setTransfers((items) =>
-            items.filter(
-              (entry) => entry.clientUploadId !== item.clientUploadId,
-            ),
-          );
-          setJobs((items) => [
-            job,
-            ...items.filter((entry) => entry.id !== job.id),
-          ]);
-          if (job.status === "ready") files.current.delete(job.clientUploadId);
-          void refreshQueue();
-        } catch (err) {
-          update({ status: "error", error: errorMessage(err, t) });
-        }
-      };
-      const fail = () => {
-        requests.current.delete(item.clientUploadId);
-        update({ status: "error", error: t("photos.interrupted") });
-      };
-      request.onerror = fail;
-      request.ontimeout = fail;
-      request.onabort = fail;
-      const data = new FormData();
-      data.append("file", item.file);
-      request.send(data);
+        },
+        (err: unknown) => {
+          requests.current.delete(id);
+          update({
+            status: "error",
+            error:
+              err instanceof UploadInterrupted
+                ? t("photos.interrupted")
+                : errorMessage(err, t),
+          });
+        },
+      );
     }
   }, [transfers, t, refreshQueue]);
 
@@ -287,11 +343,13 @@ export function UploadProvider({
     const active = jobs.filter(
       (job) => job.status === "queued" || job.status === "processing",
     ).length;
-    const available = Math.max(0, 20 - transfers.length - active);
+    const available = Math.max(0, queueCapacity - transfers.length - active);
     const numbers = new Intl.NumberFormat(locale);
+    chunkBytes.current = limits.chunkBytes;
     const next = selected.slice(0, available).map((file): Transfer => {
       const problem = uploadProblem(file, limits);
       const clientUploadId = newUploadId();
+      own.current.add(clientUploadId);
       if (!problem) {
         files.current.set(clientUploadId, file);
         previews.remember(clientUploadId, file);
@@ -300,6 +358,7 @@ export function UploadProvider({
         ...destination,
         clientUploadId,
         file,
+        chunkBytes: limits.chunkBytes,
         status: problem ? "error" : "queued",
         progress: 0,
         retryable: !problem,
@@ -315,8 +374,8 @@ export function UploadProvider({
           : undefined,
       };
     });
-    // Keep at most one selection's worth of originals for processing retries.
-    while (files.current.size > 20) {
+    // Keep at most one queue's worth of originals for processing retries.
+    while (files.current.size > queueCapacity) {
       const oldest = files.current.keys().next().value!;
       files.current.delete(oldest);
       previews.release(oldest);
@@ -335,10 +394,12 @@ export function UploadProvider({
     dismissed.current = [
       ...dismissed.current.filter((item) => item !== id),
       id,
-    ].slice(-200);
+    ].slice(-dismissalLimit);
     storeUploadDismissals(dismissed.current);
     setHidden(dismissed.current);
     files.current.delete(id);
+    offsets.current.delete(id);
+    own.current.delete(id);
     previews.release(id);
     setTransfers((items) => items.filter((item) => item.clientUploadId !== id));
     setJobs((items) => items.filter((job) => job.clientUploadId !== id));
@@ -356,6 +417,7 @@ export function UploadProvider({
     const file = files.current.get(job.clientUploadId);
     if (!file || job.status !== "failed") return;
     const clientUploadId = newUploadId();
+    own.current.add(clientUploadId);
     files.current.set(clientUploadId, file);
     dismiss(job.clientUploadId);
     previews.remember(clientUploadId, file);
@@ -364,6 +426,7 @@ export function UploadProvider({
       {
         clientUploadId,
         file,
+        chunkBytes: chunkBytes.current,
         categoryId: job.categoryId,
         welcomeRevision: job.welcomeRevision,
         welcomeWidgetIndex: job.welcomeWidgetIndex,

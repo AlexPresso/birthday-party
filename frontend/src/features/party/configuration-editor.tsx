@@ -115,6 +115,7 @@ export function ConfigurationEditor({
   const [age, setAge] = useState(String(initial.age));
   const [imageSize, setImageSize] = useState(String(initial.imageSizeMB));
   const [videoSize, setVideoSize] = useState(String(initial.videoSizeMB));
+  const [chunkSize, setChunkSize] = useState(String(initial.chunkSizeMB));
   const [revision, setRevision] = useState(0);
   const [savedRevision, setSavedRevision] = useState(0);
   const lastSaved = useRef(
@@ -125,6 +126,7 @@ export function ConfigurationEditor({
           ? {
               imageSizeMB: initial.imageSizeMB,
               videoSizeMB: initial.videoSizeMB,
+              chunkSizeMB: initial.chunkSizeMB,
             }
           : {
               invitation: initial.invitation,
@@ -145,6 +147,7 @@ export function ConfigurationEditor({
     } else if (section === "uploads") {
       patch.imageSizeMB = Number(fields.get("imageSizeMB"));
       patch.videoSizeMB = Number(fields.get("videoSizeMB"));
+      patch.chunkSizeMB = Number(fields.get("chunkSizeMB"));
     } else {
       patch.invitation = {
         ...readCopy(fields, "invitation"),
@@ -270,6 +273,26 @@ export function ConfigurationEditor({
                 aria-describedby={`${id}-upload-limits`}
               />
             </div>
+            <div>
+              <label htmlFor={`${id}-chunks`}>
+                {t("configuration.chunks")}
+              </label>
+              <input
+                id={`${id}-chunks`}
+                name="chunkSizeMB"
+                type="number"
+                min={1}
+                max={1024}
+                step={1}
+                required
+                value={chunkSize}
+                onChange={(event) => setChunkSize(event.target.value)}
+                aria-describedby={`${id}-chunk-hint`}
+              />
+            </div>
+            <p className="fine-print" id={`${id}-chunk-hint`}>
+              {t("configuration.chunkHint")}
+            </p>
           </div>
         )}
         {section === "invitation" && (

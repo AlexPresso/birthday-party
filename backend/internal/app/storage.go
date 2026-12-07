@@ -11,13 +11,14 @@ import (
 )
 
 // checkStorage refuses an upload the disk cannot hold, counting what other
-// receptions may still write, and tells the host when it refuses.
-func (a *App) checkStorage(ctx context.Context, limits uploadLimits) error {
+// receptions may still write and the later bytes of a file sent in chunks,
+// and tells the host when it refuses.
+func (a *App) checkStorage(ctx context.Context, limits uploadLimits, later int64) error {
 	storage, err := a.diskSpace()
 	if err != nil {
 		return err
 	}
-	err = media.CheckStorage(storage, storage.KeepFree(limits.ImageBytes, limits.VideoBytes), a.receivers.inFlight())
+	err = media.CheckStorage(storage, storage.KeepFree(limits.ImageBytes, limits.VideoBytes), a.receivers.inFlight()+later)
 	var refused *media.Error
 	if errors.As(err, &refused) {
 		alert, cancel := context.WithTimeout(context.WithoutCancel(ctx), workerQueryTimeout)

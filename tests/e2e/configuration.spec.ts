@@ -276,6 +276,7 @@ test("admin configuration persists and updates invitation, header and upload lim
     ).toEqual({
       imageBytes: 2 * 1024 * 1024,
       videoBytes: 7 * 1024 * 1024,
+      chunkBytes: 50 * 1024 * 1024,
     });
     await expect(page.locator(".photo-privacy")).toContainText(
       "Photos : JPEG, PNG, WebP, 2 Mo max.",

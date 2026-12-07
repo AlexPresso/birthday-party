@@ -21,6 +21,12 @@ export const mediaCategoriesSchema = z.object({
 export type MediaCategory = z.infer<typeof mediaCategorySchema>;
 
 export const uploadLimitsSchema = z.object({
+  // The largest request the browser sends; a bigger file goes in several.
+  chunkBytes: z
+    .number()
+    .int()
+    .positive()
+    .max(1024 ** 3),
   imageBytes: z
     .number()
     .int()

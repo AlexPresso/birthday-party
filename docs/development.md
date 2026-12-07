@@ -151,7 +151,9 @@ Whatever sits in front of the app has a few things to get right:
 - `/api/realtime` is a WebSocket. Let the upgrade through and keep idle
   connections open for more than 30 seconds.
 - Uploads need a body limit at least as large as your biggest upload limit plus
-  64 KiB, and a 10-minute timeout.
+  64 KiB, and a 10-minute timeout. Where a proxy you do not control caps the
+  body, such as Cloudflare at 100 MB, set the chunk size under that cap in
+  Settings → Photos and videos: larger files then arrive in several requests.
 - Do not cache private pages, API responses or media.
 - Phone notifications only work over HTTPS. The server generates its own Web
   Push keys and keeps them in PostgreSQL, so there is no account to create with

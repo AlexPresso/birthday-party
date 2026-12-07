@@ -113,6 +113,10 @@ func (a *App) maintainWorkers(ctx context.Context) {
 			if err := a.media.CleanHistory(ctx); err != nil && ctx.Err() == nil {
 				log.Printf("clean upload history: %v", err)
 			}
+			// Chunked uploads a browser gave up on.
+			if err := a.mediaFiles.RemoveStalePartials(time.Now().Add(-media.HistoryTTL)); err != nil {
+				log.Printf("remove stale partial uploads: %v", err)
+			}
 			// Anything on the disk may fill it, not only uploads.
 			a.watchStorage(ctx)
 			lastCleanup = time.Now()
